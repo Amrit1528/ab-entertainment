@@ -241,7 +241,7 @@ export default function NetScreen({ onPlay }) {
 
             {selectedEpisode?.overview && <p className="episode-overview">{selectedEpisode.overview}</p>}
 
-            <p className="source-note">Choose a player source, then press Play. Vidrift is selected by default.</p>
+            <p className="source-note">Choose a player source, then press Play. Vidrift is selected by default with English subtitles on.</p>
             <div className="source-grid">
               {PLAYER_SOURCES.map((source) => (
                 <button

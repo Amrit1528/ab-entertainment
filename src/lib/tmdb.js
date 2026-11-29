@@ -27,8 +27,8 @@ export const PLAYER_SOURCES = [
   {
     id: 'vidrift',
     label: 'Vidrift',
-    movieUrl: (id) => `https://embed.vidrift.net/embed/movie/${id}`,
-    tvUrl: (id, season, episode) => `https://embed.vidrift.net/embed/tv/${id}/${season}/${episode}`,
+    movieUrl: (id) => `https://embed.vidrift.net/embed/movie/${id}?sub=en`,
+    tvUrl: (id, season, episode) => `https://embed.vidrift.net/embed/tv/${id}/${season}/${episode}?sub=en`,
   },
   {
     id: 'vidsrc',
