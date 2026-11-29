@@ -18,7 +18,7 @@ const TITLES = {
   home: 'AB Entertainment',
   sports: 'Sports',
   tv: 'TV Channels',
-  net: 'NetEntertainment',
+  net: 'MadCineAma',
   settings: 'Settings',
 }
 

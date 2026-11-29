@@ -18,9 +18,9 @@ const MODES = [
   {
     id: 'net',
     icon: '🎬',
-    title: 'NetEntertainment',
+    title: 'MadCineAma',
     subtitle: 'watz',
-    description: 'Movies & series from TMDB with multiple embedded player sources.',
+    description: 'Movies & Series from Around the Globe',
     action: 'Explore movies',
   },
 ]

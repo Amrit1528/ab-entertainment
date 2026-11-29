@@ -66,7 +66,7 @@ export default function SettingsScreen() {
         <ul>
           <li><strong>Sports</strong> — crickWatcher live channels and match feeds</li>
           <li><strong>TV</strong> — iptv-org live channel playlist</li>
-          <li><strong>NetEntertainment</strong> — watz TMDB catalog and player sources</li>
+          <li><strong>MadCineAma</strong> — watz TMDB catalog and player sources</li>
         </ul>
         <p className="about-note">
           Stream availability and playback depend on the original providers. This app does not host any videos.

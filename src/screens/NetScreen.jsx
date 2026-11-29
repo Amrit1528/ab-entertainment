@@ -140,7 +140,8 @@ export default function NetScreen({ onPlay }) {
       <div className="screen-heading">
         <div>
           <p className="eyebrow">watz / TMDB</p>
-          <h2>NetEntertainment</h2>
+          <h2>MadCineAma</h2>
+          <p className="screen-subtitle">Movies & Series from Around the Globe</p>
         </div>
         <button type="button" className="icon-button" onClick={reload} aria-label="Reload" disabled={loading}>
           {loading ? '◌' : '↻'}

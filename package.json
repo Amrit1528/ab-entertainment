@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "One app for Sports (crickWatcher), TV (iptv) and NetEntertainment (watz) — Android and macOS",
+  "description": "One app for Sports (crickWatcher), TV (iptv) and MadCineAma (watz) — Android and macOS",
   "main": "main.cjs",
   "scripts": {
     "dev": "vite",

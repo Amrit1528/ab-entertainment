@@ -6,7 +6,7 @@ A single Android APK that combines three video sources behind one mobile UI:
 |---|---|---|
 | **Sports** | crickWatcher | Live/upcoming matches from FanCode, SonyLIV and Willow, plus the LIVE CHANNELS sheet with the same stream-URL repair rules as crickWatcher. |
 | **TV** | iptv | Parses the iptv-org `index.m3u` playlist in-app (no local Node server needed), with country/category filters and search. |
-| **NetEntertainment** | watz | Uses the TMDB catalog and the watz-style embedded player sources for movies and TV series. |
+| **MadCineAma** | watz | Movies & Series from Around the Globe, using the TMDB catalog and watz-style embedded player sources. |
 
 The app does **not** host any videos. Playback depends on the original providers being online and reachable from your network/region.
 
@@ -74,7 +74,7 @@ python3 scripts/generate_icons.py
 The Settings screen allows:
 
 - **Data proxy endpoint** — prefix used for metadata requests (useful on restricted networks).
-- **TMDB API key** — overrides the built-in key used by the NetEntertainment mode.
+- **TMDB API key** — overrides the built-in key used by the MadCineAma mode.
 
 ## Known limitations
 
