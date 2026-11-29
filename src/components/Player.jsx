@@ -4,6 +4,15 @@ import { ScreenOrientation } from '@capacitor/screen-orientation'
 const HLS_RE = /\.m3u8(\?|$)/i
 const VIDEO_RE = /\.(mp4|webm|ogg|ogv|mov|m4v)(\?|$)/i
 const DASH_RE = /\.mpd(\?|$)/i
+const VIDRIFT_ORIGIN = 'https://embed.vidrift.net'
+
+const isVidrift = (url = '') => url.startsWith(`${VIDRIFT_ORIGIN}/`)
+
+function forceEnglishSubs(win) {
+  try {
+    win?.postMessage({ type: 'vidrift:set', subtitle: 'en' }, VIDRIFT_ORIGIN)
+  } catch { /* cross-origin posting can fail before the frame is ready */ }
+}
 
 const KIND_LABELS = {
   hls: 'HLS stream',
@@ -28,6 +37,7 @@ export default function Player({ item, onClose }) {
   const [forceNative, setForceNative] = useState(false)
   const videoRef = useRef(null)
   const hlsRef = useRef(null)
+  const subsForcedRef = useRef(false)
 
   const kind = item ? mediaKind(item.url) : null
   const isVideo = kind === 'hls' || kind === 'video'
@@ -72,7 +82,28 @@ export default function Player({ item, onClose }) {
     setForceNative(false)
     setRetryKey(0)
     setStatus('loading')
+    subsForcedRef.current = false
   }, [item])
+
+  // Vidrift's URL `sub` value is only a default: a viewer's saved choice wins.
+  // Re-assert English once the player becomes interactive so it actually sticks.
+  useEffect(() => {
+    if (!item || kind !== 'embed' || !isVidrift(item.url)) return
+    const onMessage = (event) => {
+      if (event.origin !== VIDRIFT_ORIGIN) return
+      if (event.data?.type === 'vidrift:command-error' &&
+          event.data?.field === 'subtitle' &&
+          ['not-ready', 'click-required'].includes(event.data?.reason)) {
+        subsForcedRef.current = false
+      }
+      if (event.data?.type === 'vidrift:ui-visible' && !subsForcedRef.current) {
+        subsForcedRef.current = true
+        forceEnglishSubs(event.source)
+      }
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [item, kind])
 
   // HLS playback: hls.js where CORS allows it, native HLS as fallback.
   useEffect(() => {
@@ -229,8 +260,14 @@ export default function Player({ item, onClose }) {
               title={item.title}
               allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
               allowFullScreen
-              referrerPolicy="no-referrer"
-              onLoad={() => setStatus('ready')}
+              referrerPolicy="strict-origin-when-cross-origin"
+              onLoad={(event) => {
+                setStatus('ready')
+                if (isVidrift(item.url) && !subsForcedRef.current) {
+                  subsForcedRef.current = true
+                  forceEnglishSubs(event.currentTarget.contentWindow)
+                }
+              }}
             />
           )}
 
