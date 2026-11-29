@@ -240,7 +240,7 @@ export default function Player({ item, onClose }) {
               <strong>{notice.title}</strong>
               <p>{notice.message}</p>
               <div className="player-notice-actions">
-                {item.type !== 'channel' && (
+                {item.type !== 'channel' && item.type !== 'embed' && (
                   <button type="button" className="button primary" onClick={openExternal}>Open in browser</button>
                 )}
                 {isVideo ? (
@@ -273,7 +273,7 @@ export default function Player({ item, onClose }) {
             {engine ? ` · ${engine}` : ''}
           </span>
           <span className="player-actions">
-            {item.url && item.type !== 'channel' && (
+            {item.url && item.type !== 'channel' && item.type !== 'embed' && (
               <button type="button" className="button ghost small" onClick={openExternal}>Open link ↗</button>
             )}
             <button type="button" className="button ghost small" onClick={close}>Close</button>
