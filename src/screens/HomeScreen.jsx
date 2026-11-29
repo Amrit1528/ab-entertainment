@@ -12,7 +12,7 @@ const MODES = [
     icon: '📺',
     title: 'TV',
     subtitle: 'iptv',
-    description: 'Thousands of live TV channels from the iptv-org playlist.',
+    description: 'Thousands of Live TV Channels from Around the Globe',
     action: 'Browse channels',
   },
   {

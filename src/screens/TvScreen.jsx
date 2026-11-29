@@ -71,6 +71,7 @@ export default function TvScreen({ onPlay }) {
         <div>
           <p className="eyebrow">iptv-org playlist</p>
           <h2>TV Channels</h2>
+          <p className="screen-subtitle">Thousands of Live TV Channels from Around the Globe</p>
         </div>
         <button
           type="button"
