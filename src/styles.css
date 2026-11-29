@@ -408,8 +408,10 @@ img { display: block; max-width: 100%; }
 }
 .episode-overview { margin: 0 16px 12px; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .source-note { margin: 0 16px 10px; font-size: 11px; color: var(--muted); }
-.source-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 0 16px 20px; }
+.source-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin: 0 16px 10px; }
 .source-button { background: var(--surface-2); }
+.source-button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.watch-button { margin: 0 16px 20px; }
 
 /* Settings */
 .settings-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); }

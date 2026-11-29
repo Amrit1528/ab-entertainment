@@ -25,6 +25,12 @@ export async function tmdb(path) {
 
 export const PLAYER_SOURCES = [
   {
+    id: 'vidrift',
+    label: 'Vidrift',
+    movieUrl: (id) => `https://embed.vidrift.net/embed/movie/${id}`,
+    tvUrl: (id, season, episode) => `https://embed.vidrift.net/embed/tv/${id}/${season}/${episode}`,
+  },
+  {
     id: 'vidsrc',
     label: 'VidSrc',
     movieUrl: (id) => `https://vsembed.su/embed/movie/${id}`,
@@ -47,12 +53,6 @@ export const PLAYER_SOURCES = [
     label: 'Aether',
     movieUrl: (id) => `https://aether.ist/media/tmdb-movie-${id}`,
     tvUrl: (id, season, episode) => `https://aether.ist/media/tmdb-tv-${id}/${season}/${episode}`,
-  },
-  {
-    id: 'vidrift',
-    label: 'Vidrift',
-    movieUrl: (id) => `https://embed.vidrift.net/embed/movie/${id}`,
-    tvUrl: (id, season, episode) => `https://embed.vidrift.net/embed/tv/${id}/${season}/${episode}`,
   },
   {
     id: 'vidnest',

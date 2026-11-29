@@ -26,6 +26,7 @@ export default function NetScreen({ onPlay }) {
   const [episodes, setEpisodes] = useState([])
   const [episode, setEpisode] = useState(1)
   const [detailLoading, setDetailLoading] = useState(false)
+  const [sourceId, setSourceId] = useState('vidrift')
 
   const fetchPage = useCallback(async (type, targetPage, term, append) => {
     const path = term
@@ -89,6 +90,7 @@ export default function NetScreen({ onPlay }) {
     setEpisodes([])
     setSeason(1)
     setEpisode(1)
+    setSourceId('vidrift')
     setDetailLoading(true)
     try {
       if (type === 'tv') {
@@ -124,7 +126,8 @@ export default function NetScreen({ onPlay }) {
     }
   }
 
-  const play = (source) => {
+  const play = () => {
+    const source = PLAYER_SOURCES.find((entry) => entry.id === sourceId) || PLAYER_SOURCES[0]
     const title = titleOf(detail)
     const url = sourceUrl(source, detailType, detail.id, season, episode)
     onPlay(url, detailType === 'tv' ? `${title} · S${season}E${episode}` : title, 'embed')
@@ -238,14 +241,20 @@ export default function NetScreen({ onPlay }) {
 
             {selectedEpisode?.overview && <p className="episode-overview">{selectedEpisode.overview}</p>}
 
-            <p className="source-note">Choose a player source. If a source blocks mobile embedding, use “Open link” in the player.</p>
+            <p className="source-note">Choose a player source, then press Play. Vidrift is selected by default.</p>
             <div className="source-grid">
               {PLAYER_SOURCES.map((source) => (
-                <button type="button" key={source.id} className="button source-button" onClick={() => play(source)}>
+                <button
+                  type="button"
+                  key={source.id}
+                  className={`button source-button${source.id === sourceId ? ' active' : ''}`}
+                  onClick={() => setSourceId(source.id)}
+                >
                   {source.label}
                 </button>
               ))}
             </div>
+            <button type="button" className="button primary watch-button" onClick={play}>▶ Play</button>
           </div>
         </div>
       )}
