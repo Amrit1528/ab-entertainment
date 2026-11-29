@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AB Entertainment</string>
+    <string name="title_activity_main">AB Entertainment</string>
+    <string name="package_name">com.abentertainment.app</string>
+    <string name="custom_url_scheme">com.abentertainment.app</string>
+</resources>

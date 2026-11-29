@@ -1,0 +1,83 @@
+# AB Entertainment
+
+A single Android APK that combines three video sources behind one mobile UI:
+
+| Mode | Source | What it does |
+|---|---|---|
+| **Sports** | crickWatcher | Live/upcoming matches from FanCode, SonyLIV and Willow, plus the LIVE CHANNELS sheet with the same stream-URL repair rules as crickWatcher. |
+| **TV** | iptv | Parses the iptv-org `index.m3u` playlist in-app (no local Node server needed), with country/category filters and search. |
+| **NetEntertainment** | watz | Uses the TMDB catalog and the watz-style embedded player sources for movies and TV series. |
+
+The app does **not** host any videos. Playback depends on the original providers being online and reachable from your network/region.
+
+## Android APKs
+
+Ready-to-install files are in the workspace root:
+
+- `AB-Entertainment-v1.0.apk` — signed release build (recommended)
+- `AB-Entertainment-v1.0-debug.apk` — debug build
+
+Install with:
+
+```bash
+adb install -r ../AB-Entertainment-v1.0.apk
+```
+
+Package id: `com.abentertainment.app`
+
+## macOS app
+
+Ready-to-run files are in the workspace root:
+
+- `AB-Entertainment-1.0.0-arm64.dmg` — installer image (recommended for Apple Silicon)
+- `AB-Entertainment-1.0.0-arm64-mac.zip` — zipped `.app`
+
+Open the DMG and drag **AB Entertainment** to Applications. The build is ad-hoc/unsigned, so if Gatekeeper blocks first launch, right-click the app → **Open**, or run:
+
+```bash
+xattr -d com.apple.quarantine "/Applications/AB Entertainment.app"
+```
+
+The macOS shell is Electron (`main.cjs`). It strips frame-busting headers so embedded players can load, disables WebView security only for this local media app so cross-origin feeds/streams work, and sends “Open link” requests to the default browser. The player stays in-window on macOS instead of forcing fullscreen/orientation lock, which avoids renderer crashes when opening Sports streams. Renderer errors and crashes are logged to `~/Library/Application Support/ab-entertainment/ab-entertainment.log` for diagnosis.
+
+Build it with:
+
+```bash
+npm run mac:dist     # DMG + ZIP
+npm run mac:dir      # .app only
+npm run mac:dev      # rebuild web UI and launch Electron directly
+```
+
+## Build from source
+
+Requirements: Node 20+, JDK 17+ (JDK 21 works), Android SDK with platform 36 and build-tools 35.
+
+```bash
+cd ab-entertainment
+npm install
+npm run build
+npx cap sync android
+cd android
+./gradlew assembleRelease
+```
+
+The release signing config reads `android/keystore.properties`. The included keystore is for local convenience only; replace it with your own before publishing.
+
+Regenerate the launcher/splash art with:
+
+```bash
+python3 scripts/generate_icons.py
+```
+
+## Settings
+
+The Settings screen allows:
+
+- **Data proxy endpoint** — prefix used for metadata requests (useful on restricted networks).
+- **TMDB API key** — overrides the built-in key used by the NetEntertainment mode.
+
+## Known limitations
+
+- Some third-party embed sites block mobile WebViews. The player includes **Open link** to hand the stream to the system browser, and **Try native player** for HLS streams that fail through `hls.js` because of CORS restrictions.
+- DASH/DRM streams (`.mpd`) cannot be played in the app; live Willow events are mapped to the DaddyLiveHD feed the same way crickWatcher does.
+- The first TV load downloads a roughly 2.6 MB playlist; subsequent visits within the same app session reuse the parsed list.

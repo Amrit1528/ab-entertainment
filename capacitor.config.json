@@ -1,0 +1,14 @@
+{
+  "appId": "com.abentertainment.app",
+  "appName": "AB Entertainment",
+  "webDir": "dist",
+  "allowMixedContent": true,
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "ScreenOrientation": {
+      "windows": "landscape"
+    }
+  }
+}

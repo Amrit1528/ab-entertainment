@@ -1,0 +1,39 @@
+# Dependencies and generated web bundle
+node_modules/
+dist/
+*.log
+.DS_Store
+.idea/
+.vscode/
+.env
+.env.*
+__pycache__/
+*.pyc
+
+# Packaged desktop artifacts
+release/
+build/icon.iconset/
+*.dmg
+*.zip
+*.blockmap
+
+# Android build output and generated Capacitor assets
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+android/local.properties
+android/captures/
+.cxx/
+
+# Signing material — never commit
+android/keystore.properties
+*.jks
+*.keystore
+*.p12
+*.p8
+*.cer
+
+# Mobile packages
+*.apk
+*.aab
