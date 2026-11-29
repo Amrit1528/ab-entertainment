@@ -1,4 +1,4 @@
-// MadCineAma (watz) metadata and player sources, trimmed for mobile.
+// MadCineAma metadata and player sources, trimmed for mobile.
 
 import { fetchJson } from './fetch.js'
 

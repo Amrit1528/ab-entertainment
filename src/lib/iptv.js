@@ -1,4 +1,4 @@
-// IPTV data from the iptv-org playlist used by the local iptv UI.
+// Live TV playlist data and parsing.
 // Parsed in the app so no local Node/proxy server is required on mobile.
 
 import { fetchText } from './fetch.js'

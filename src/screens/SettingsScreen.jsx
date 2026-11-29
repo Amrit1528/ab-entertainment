@@ -53,7 +53,7 @@ export default function SettingsScreen() {
             onChange={(event) => setTmdbKey(event.target.value)}
             placeholder="Use built-in key"
           />
-          <small>Leave blank to use the built-in key from watz.</small>
+          <small>Leave blank to use the built-in key.</small>
         </label>
 
         <button type="button" className="button primary" onClick={save}>Save settings</button>
@@ -64,9 +64,9 @@ export default function SettingsScreen() {
         <h3>About AB Entertainment</h3>
         <p>One mobile app combining three sources:</p>
         <ul>
-          <li><strong>Sports</strong> — crickWatcher live channels and match feeds</li>
-          <li><strong>TV</strong> — iptv-org live channel playlist</li>
-          <li><strong>MadCineAma</strong> — watz TMDB catalog and player sources</li>
+          <li><strong>Sports</strong> — live sports channels and match feeds</li>
+          <li><strong>TV</strong> — live TV channels from around the globe</li>
+          <li><strong>MadCineAma</strong> — Movies & Series from Around the Globe</li>
         </ul>
         <p className="about-note">
           Stream availability and playback depend on the original providers. This app does not host any videos.

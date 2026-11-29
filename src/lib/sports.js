@@ -1,4 +1,4 @@
-// Sports data from the crickWatcher feeds.
+// Sports data feeds.
 // Feeds: FanCode, SonyLIV, Willow and the LIVE CHANNELS Google Sheet.
 
 import { fetchJson, fetchText } from './fetch.js'
@@ -177,7 +177,7 @@ async function loadChannels() {
         quality: channel.quality || '',
         status: channel.status_live_off || '',
         url: watchUrl,
-        source: 'crickWatcher',
+        source: 'Live TV',
       }
     })
     .filter((channel) => channel.url && channel.name)

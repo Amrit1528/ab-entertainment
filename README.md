@@ -2,11 +2,11 @@
 
 A single Android APK that combines three video sources behind one mobile UI:
 
-| Mode | Source | What it does |
-|---|---|---|
-| **Sports** | crickWatcher | Live/upcoming matches from FanCode, SonyLIV and Willow, plus the LIVE CHANNELS sheet with the same stream-URL repair rules as crickWatcher. |
-| **TV** | iptv | Parses the iptv-org `index.m3u` playlist in-app (no local Node server needed), with country/category filters and search. |
-| **MadCineAma** | watz | Movies & Series from Around the Globe, using the TMDB catalog and watz-style embedded player sources. |
+| Mode | What it does |
+|---|---|
+| **Sports** | Live/upcoming matches from FanCode, SonyLIV and Willow, plus live sports channels. |
+| **TV** | Thousands of Live TV Channels from Around the Globe, with country/category filters and search. |
+| **MadCineAma** | Movies & Series from Around the Globe, using TMDB and multiple embedded player sources. |
 
 The app does **not** host any videos. Playback depends on the original providers being online and reachable from your network/region.
 
@@ -79,5 +79,5 @@ The Settings screen allows:
 ## Known limitations
 
 - Some third-party embed sites block mobile WebViews. The player includes **Open link** to hand the stream to the system browser, and **Try native player** for HLS streams that fail through `hls.js` because of CORS restrictions.
-- DASH/DRM streams (`.mpd`) cannot be played in the app; live Willow events are mapped to the DaddyLiveHD feed the same way crickWatcher does.
+- DASH/DRM streams (`.mpd`) cannot be played in the app; live Willow events are mapped to a browser-playable stream feed.
 - The first TV load downloads a roughly 2.6 MB playlist; subsequent visits within the same app session reuse the parsed list.

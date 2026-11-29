@@ -139,7 +139,7 @@ export default function NetScreen({ onPlay }) {
     <div className="screen">
       <div className="screen-heading">
         <div>
-          <p className="eyebrow">watz / TMDB</p>
+          <p className="eyebrow">TMDB catalog</p>
           <h2>MadCineAma</h2>
           <p className="screen-subtitle">Movies & Series from Around the Globe</p>
         </div>

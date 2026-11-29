@@ -105,7 +105,7 @@ export default function SportsScreen({ onPlay }) {
     <div className="screen">
       <div className="screen-heading">
         <div>
-          <p className="eyebrow">crickWatcher feeds</p>
+          <p className="eyebrow">Live &amp; upcoming</p>
           <h2>Sports</h2>
         </div>
         <button type="button" className="icon-button" onClick={load} aria-label="Reload sports data" disabled={loading}>
