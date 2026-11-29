@@ -59,19 +59,6 @@ export default function SettingsScreen() {
         <button type="button" className="button primary" onClick={save}>Save settings</button>
         {savedMessage && <p className="saved-note">{savedMessage}</p>}
       </div>
-
-      <div className="settings-card about-card">
-        <h3>About AB Entertainment</h3>
-        <p>One mobile app combining three sources:</p>
-        <ul>
-          <li><strong>Sports</strong> — live sports channels and match feeds</li>
-          <li><strong>TV</strong> — live TV channels from around the globe</li>
-          <li><strong>MadCineAma</strong> — Movies & Series from Around the Globe</li>
-        </ul>
-        <p className="about-note">
-          Stream availability and playback depend on the original providers. This app does not host any videos.
-        </p>
-      </div>
     </div>
   )
 }
