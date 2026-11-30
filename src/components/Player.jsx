@@ -8,10 +8,33 @@ const VIDRIFT_ORIGIN = 'https://embed.vidrift.net'
 
 const isVidrift = (url = '') => url.startsWith(`${VIDRIFT_ORIGIN}/`)
 
-function forceEnglishSubs(win) {
+const postVidrift = (win, message) => {
   try {
-    win?.postMessage({ type: 'vidrift:set', subtitle: 'en' }, VIDRIFT_ORIGIN)
+    win?.postMessage(message, VIDRIFT_ORIGIN)
   } catch { /* cross-origin posting can fail before the frame is ready */ }
+}
+
+function forceEnglishSubs(win) {
+  postVidrift(win, { type: 'vidrift:set', subtitle: 'en' })
+}
+
+// Vidrift audio labels look like "Hindi", "Hindi · Orion" or a bare "hi"/"hin" code.
+// Devanagari spellings appear on some dubs, so accept those too.
+const isHindiAudio = (label = '') => {
+  const name = String(label).split(' · ')[0].trim().toLowerCase()
+  return /^(hi|hin|hindi|hindī)$/.test(name) || /hindi|hindī|हिन्दी|हिंदी/.test(name)
+}
+
+// Direct HLS streams (if a movies/series source ever returns one) expose tracks
+// on hls.js. Keep the viewer's Hindi preference there as well.
+function selectHindiHlsAudio(hls, isMovieOrSeries) {
+  if (!isMovieOrSeries || !hls?.audioTracks?.length) return
+  const current = hls.audioTracks[hls.audioTrack]
+  if (isHindiAudio(current?.name) || isHindiAudio(current?.lang)) return
+  const index = hls.audioTracks.findIndex(
+    (track) => isHindiAudio(track.name) || isHindiAudio(track.lang)
+  )
+  if (index >= 0) hls.audioTrack = index
 }
 
 const KIND_LABELS = {
@@ -38,6 +61,10 @@ export default function Player({ item, onClose }) {
   const videoRef = useRef(null)
   const hlsRef = useRef(null)
   const subsForcedRef = useRef(false)
+  const audioAttemptRef = useRef({ value: null, at: 0 })
+  const audioTriedRef = useRef(false)
+  const gateReadyRef = useRef(false)
+  const defaultAppliedRef = useRef(false)
 
   const kind = item ? mediaKind(item.url) : null
   const isVideo = kind === 'hls' || kind === 'video'
@@ -83,22 +110,64 @@ export default function Player({ item, onClose }) {
     setRetryKey(0)
     setStatus('loading')
     subsForcedRef.current = false
+    audioAttemptRef.current = { value: null, at: 0 }
+    audioTriedRef.current = false
+    gateReadyRef.current = false
+    defaultAppliedRef.current = false
   }, [item])
 
   // Vidrift's URL `sub` value is only a default: a viewer's saved choice wins.
   // Re-assert English once the player becomes interactive so it actually sticks.
+  // Audio has no URL parameter, so read the track list from vidrift:state and
+  // pick Hindi there whenever a Hindi dub is offered for this title.
   useEffect(() => {
     if (!item || kind !== 'embed' || !isVidrift(item.url)) return
+
+    const askForState = (win) => postVidrift(win, { type: 'vidrift:get-state' })
+
+    const applyHindiAudio = (win, state) => {
+      if (defaultAppliedRef.current) return
+      const options = Array.isArray(state?.audios) ? state.audios : []
+      if (!options.length) return
+      const current = options.find((option) => String(option.value) === String(state.audio))
+      if (isHindiAudio(current?.label)) {
+        defaultAppliedRef.current = true
+        return
+      }
+      const hindi = options.find((option) => isHindiAudio(option.label))
+      if (!hindi) return
+      const now = Date.now()
+      // The state stream can repeat while tracks settle; don't spam the same pick.
+      if (audioAttemptRef.current.value === String(hindi.value) && now - audioAttemptRef.current.at < 5000) return
+      audioAttemptRef.current = { value: String(hindi.value), at: now }
+      postVidrift(win, { type: 'vidrift:set', audio: hindi.value })
+    }
+
     const onMessage = (event) => {
       if (event.origin !== VIDRIFT_ORIGIN) return
-      if (event.data?.type === 'vidrift:command-error' &&
-          event.data?.field === 'subtitle' &&
-          ['not-ready', 'click-required'].includes(event.data?.reason)) {
+      const data = event.data || {}
+      if (data.type === 'vidrift:command-error' && data.command === 'set' &&
+          ['not-ready', 'click-required'].includes(data.reason)) {
+        // The player only accepts changes after its first click; wait for that.
+        gateReadyRef.current = false
+        audioAttemptRef.current = { value: null, at: 0 }
+      }
+      if (data.type === 'vidrift:command-error' && data.field === 'subtitle' &&
+          ['not-ready', 'click-required'].includes(data.reason)) {
         subsForcedRef.current = false
       }
-      if (event.data?.type === 'vidrift:ui-visible' && !subsForcedRef.current) {
-        subsForcedRef.current = true
-        forceEnglishSubs(event.source)
+      if (data.type === 'vidrift:ui-visible') {
+        gateReadyRef.current = true
+        audioTriedRef.current = false
+        if (!subsForcedRef.current) {
+          subsForcedRef.current = true
+          forceEnglishSubs(event.source)
+        }
+        askForState(event.source)
+      }
+      if (data.type === 'vidrift:state' && (gateReadyRef.current || !audioTriedRef.current)) {
+        audioTriedRef.current = true
+        applyHindiAudio(event.source, data)
       }
     }
     window.addEventListener('message', onMessage)
@@ -159,8 +228,13 @@ export default function Player({ item, onClose }) {
           hls.on(Hls.Events.MANIFEST_PARSED, () => {
             if (cancelled) return
             clearTimeout(stallTimer)
+            selectHindiHlsAudio(hls, item.type === 'embed')
             setStatus('ready')
             video.play().catch(() => {})
+          })
+
+          hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
+            if (!cancelled) selectHindiHlsAudio(hls, item.type === 'embed')
           })
 
           hls.on(Hls.Events.ERROR, (_event, data) => {
@@ -263,9 +337,13 @@ export default function Player({ item, onClose }) {
               referrerPolicy="strict-origin-when-cross-origin"
               onLoad={(event) => {
                 setStatus('ready')
-                if (isVidrift(item.url) && !subsForcedRef.current) {
-                  subsForcedRef.current = true
-                  forceEnglishSubs(event.currentTarget.contentWindow)
+                if (isVidrift(item.url)) {
+                  const win = event.currentTarget.contentWindow
+                  postVidrift(win, { type: 'vidrift:get-state' })
+                  if (!subsForcedRef.current) {
+                    subsForcedRef.current = true
+                    forceEnglishSubs(win)
+                  }
                 }
               }}
             />

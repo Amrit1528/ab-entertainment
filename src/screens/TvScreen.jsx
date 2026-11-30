@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { facets, loadIptvChannels } from '../lib/iptv'
+import { countryKeywords, countryName, facets, loadIptvChannels } from '../lib/iptv'
 import { ChipRow, EmptyState, ErrorState, SearchField, Spinner } from '../components/Common'
 
 let cachedChannels = null
@@ -50,18 +50,34 @@ export default function TvScreen({ onPlay }) {
     [availableFacets.groups]
   )
 
-  const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase()
-    return channels.filter((channel) => {
+  // Map country codes, names and aliases ("in", "india", "usa", "uk"…) to the
+  // code used by the playlist, so the search box can filter by country.
+  const countryLookup = useMemo(() => {
+    const map = new Map()
+    channels.forEach((channel) => {
+      if (!channel.country) return
+      countryKeywords(channel.country).forEach((keyword) => {
+        if (keyword.length > 1 && !map.has(keyword)) map.set(keyword, channel.country)
+      })
+    })
+    return map
+  }, [channels])
+
+  const { filtered, resultCountry } = useMemo(() => {
+    const rawTerm = query.trim().toLowerCase()
+    const explicitCountry = rawTerm.startsWith('country:')
+    const term = explicitCountry ? rawTerm.slice(8).trim() : rawTerm
+    const countryFromTerm = countryLookup.get(term) || ''
+    const list = channels.filter((channel) => {
       if (country && channel.country !== country) return false
       if (group && !channel.groups.includes(group)) return false
       if (!term) return true
-      return [channel.name, channel.group, channel.country, channel.url]
-        .join(' ')
-        .toLowerCase()
-        .includes(term)
+      if (countryFromTerm) return channel.country === countryFromTerm
+      if (explicitCountry) return false
+      return channel.searchText.includes(term)
     })
-  }, [channels, query, country, group])
+    return { filtered: list, resultCountry: countryName(countryFromTerm || country) }
+  }, [channels, query, country, group, countryLookup])
 
   useEffect(() => { setVisible(PAGE_SIZE) }, [query, country, group])
 
@@ -84,7 +100,7 @@ export default function TvScreen({ onPlay }) {
         </button>
       </div>
 
-      <SearchField value={query} onChange={setQuery} placeholder="Search channels…" />
+      <SearchField value={query} onChange={setQuery} placeholder="Search channels or countries…" />
 
       <div className="filter-block">
         <span className="filter-label">Country</span>
@@ -100,7 +116,9 @@ export default function TvScreen({ onPlay }) {
 
       {!loading && !error && (
         <>
-          <p className="result-count">{filtered.length} channels</p>
+          <p className="result-count">
+            {filtered.length} channels{resultCountry ? ` · ${resultCountry}` : ''}
+          </p>
           {filtered.length ? (
             <>
               <div className="channel-grid">

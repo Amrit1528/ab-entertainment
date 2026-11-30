@@ -76,6 +76,10 @@ The Settings screen allows:
 - **Data proxy endpoint** — prefix used for metadata requests (useful on restricted networks).
 - **TMDB API key** — overrides the built-in key used by the MadCineAma mode.
 
+MadCineAma playback defaults to the Vidrift player with Hindi audio when a Hindi dub is available; English subtitles stay on.
+
+TV search matches channel names, categories, and countries — type a name (`India`, `USA`) or a code (`IN`), or prefix with `country:` for an explicit country filter.
+
 ## Known limitations
 
 - Some third-party embed sites block mobile WebViews. The player includes **Open link** to hand the stream to the system browser, and **Try native player** for HLS streams that fail through `hls.js` because of CORS restrictions.
