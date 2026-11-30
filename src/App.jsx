@@ -31,8 +31,8 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
-  const play = useCallback((url, title, type = 'stream') => {
-    setPlayer({ url: (url || '').trim(), title: title || 'Video', type })
+  const play = useCallback((url, title, type = 'stream', watch = null) => {
+    setPlayer({ url: (url || '').trim(), title: title || 'Video', type, watch })
   }, [])
 
   useEffect(() => {

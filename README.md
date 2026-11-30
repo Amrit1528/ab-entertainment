@@ -78,6 +78,8 @@ The Settings screen allows:
 
 MadCineAma playback defaults to the Vidrift player with Hindi audio when a Hindi dub is available; English subtitles stay on.
 
+MadCineAma keeps the last 20 watched movies and series in **Recent watches** and resumes from the saved position. Resume works with Vidrift and direct HLS/video playback; other embed sources do not expose a playback-control API, so they restart from the beginning.
+
 TV search matches channel names, categories, and countries — type a name (`India`, `USA`) or a code (`IN`), or prefix with `country:` for an explicit country filter.
 
 ## Known limitations

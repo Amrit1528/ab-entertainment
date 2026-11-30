@@ -9,6 +9,32 @@ import {
   yearOf,
 } from '../lib/tmdb'
 import { EmptyState, ErrorState, PosterCard, SearchField, Spinner } from '../components/Common'
+import {
+  clearRecentWatches,
+  findWatch,
+  loadRecentWatches,
+} from '../lib/watchHistory'
+
+function formatDuration(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  return hours ? `${hours}h ${minutes}m` : `${minutes}m`
+}
+
+function recentMeta(entry) {
+  const parts = [entry.mediaType === 'tv' ? `S${entry.season}E${entry.episode}` : 'Movie']
+  const fraction = entry.duration ? entry.position / entry.duration : 0
+  if (fraction >= 0.98) parts.push('Finished')
+  else if (entry.duration && entry.position > 0) parts.push(`${formatDuration(entry.duration - entry.position)} left`)
+  else parts.push('Resume')
+  return parts.join(' · ')
+}
+
+function recentPercent(entry) {
+  if (!entry.duration) return 0
+  return Math.min(100, Math.max(0, (entry.position / entry.duration) * 100))
+}
 
 export default function NetScreen({ onPlay }) {
   const [mediaType, setMediaType] = useState('movie')
@@ -27,6 +53,14 @@ export default function NetScreen({ onPlay }) {
   const [episode, setEpisode] = useState(1)
   const [detailLoading, setDetailLoading] = useState(false)
   const [sourceId, setSourceId] = useState('vidrift')
+  const [recent, setRecent] = useState(() => loadRecentWatches())
+
+  useEffect(() => {
+    const refresh = () => setRecent(loadRecentWatches())
+    refresh()
+    window.addEventListener('abe:watch-history', refresh)
+    return () => window.removeEventListener('abe:watch-history', refresh)
+  }, [])
 
   const fetchPage = useCallback(async (type, targetPage, term, append) => {
     const path = term
@@ -84,13 +118,16 @@ export default function NetScreen({ onPlay }) {
   }
 
   const openDetail = async (item, type) => {
+    const saved = findWatch(type, item.id)
+    const initialSeason = type === 'tv' ? Number(saved?.season) || 1 : 1
+    const initialEpisode = type === 'tv' ? Number(saved?.episode) || 1 : 1
     setDetail(item)
     setDetailType(type)
     setSeasons([])
     setEpisodes([])
-    setSeason(1)
-    setEpisode(1)
-    setSourceId('vidrift')
+    setSeason(initialSeason)
+    setEpisode(initialEpisode)
+    setSourceId(saved?.sourceId || 'vidrift')
     setDetailLoading(true)
     try {
       if (type === 'tv') {
@@ -99,8 +136,17 @@ export default function NetScreen({ onPlay }) {
         const list = Array.isArray(show.seasons) ? show.seasons.filter((s) => s.season_number > 0) : []
         setSeasons(list)
         if (list.length) {
-          const seasonData = await tmdb(`/tv/${item.id}/season/${list[0].season_number}`)
-          setEpisodes(Array.isArray(seasonData.episodes) ? seasonData.episodes : [])
+          const seasonNumber = list.some((entry) => entry.season_number === initialSeason)
+            ? initialSeason
+            : list[0].season_number
+          setSeason(seasonNumber)
+          const seasonData = await tmdb(`/tv/${item.id}/season/${seasonNumber}`)
+          const episodeList = Array.isArray(seasonData.episodes) ? seasonData.episodes : []
+          setEpisodes(episodeList)
+          if (seasonNumber !== initialSeason ||
+              !episodeList.some((entry) => entry.episode_number === initialEpisode)) {
+            setEpisode(episodeList[0]?.episode_number || 1)
+          }
         }
       }
     } catch (err) {
@@ -126,17 +172,55 @@ export default function NetScreen({ onPlay }) {
     }
   }
 
-  const play = () => {
-    const source = PLAYER_SOURCES.find((entry) => entry.id === sourceId) || PLAYER_SOURCES[0]
-    const title = titleOf(detail)
-    const url = sourceUrl(source, detailType, detail.id, season, episode)
-    onPlay(url, detailType === 'tv' ? `${title} · S${season}E${episode}` : title, 'embed')
-  }
-
   const selectedEpisode = useMemo(
     () => episodes.find((entry) => entry.episode_number === Number(episode)),
     [episodes, episode]
   )
+
+  const play = () => {
+    const source = PLAYER_SOURCES.find((entry) => entry.id === sourceId) || PLAYER_SOURCES[0]
+    const title = titleOf(detail)
+    const url = sourceUrl(source, detailType, detail.id, season, episode)
+    onPlay(
+      url,
+      detailType === 'tv' ? `${title} · S${season}E${episode}` : title,
+      'embed',
+      {
+        mediaType: detailType,
+        id: detail.id,
+        title,
+        posterPath: detail.poster_path,
+        backdropPath: detail.backdrop_path,
+        season: detailType === 'tv' ? Number(season) : null,
+        episode: detailType === 'tv' ? Number(episode) : null,
+        episodeTitle: selectedEpisode?.name || '',
+        sourceId: source.id,
+      }
+    )
+  }
+
+  const resumeRecent = (entry) => {
+    const source = PLAYER_SOURCES.find((item) => item.id === entry.sourceId) || PLAYER_SOURCES[0]
+    const url = sourceUrl(source, entry.mediaType, entry.id, entry.season || 1, entry.episode || 1)
+    const title = entry.mediaType === 'tv'
+      ? `${entry.title} · S${entry.season}E${entry.episode}`
+      : entry.title
+    onPlay(url, title, 'embed', {
+      mediaType: entry.mediaType,
+      id: entry.id,
+      title: entry.title,
+      posterPath: entry.posterPath,
+      backdropPath: entry.backdropPath,
+      season: entry.season,
+      episode: entry.episode,
+      episodeTitle: entry.episodeTitle,
+      sourceId: source.id,
+    })
+  }
+
+  const clearRecent = () => {
+    if (window.confirm('Clear all recent watches?')) clearRecentWatches()
+  }
 
   return (
     <div className="screen">
@@ -150,6 +234,36 @@ export default function NetScreen({ onPlay }) {
           {loading ? '◌' : '↻'}
         </button>
       </div>
+
+      {!query.trim() && recent.length > 0 && (
+        <section className="recent-block">
+          <div className="recent-head">
+            <span className="filter-label">Recent watches</span>
+            <button type="button" className="recent-clear" onClick={clearRecent}>Clear</button>
+          </div>
+          <div className="recent-row">
+            {recent.map((entry) => (
+              <button
+                type="button"
+                key={entry.key}
+                className="recent-card"
+                onClick={() => resumeRecent(entry)}
+              >
+                <span className="recent-thumb">
+                  {imgUrl(entry.posterPath || entry.backdropPath, 'w185')
+                    ? <img src={imgUrl(entry.posterPath || entry.backdropPath, 'w185')} alt="" loading="lazy" />
+                    : <span className="recent-placeholder">🎬</span>}
+                  <span className="recent-progress">
+                    <span style={{ width: `${recentPercent(entry)}%` }} />
+                  </span>
+                </span>
+                <span className="recent-title">{entry.title}</span>
+                <span className="recent-meta">{recentMeta(entry)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <SearchField
         value={query}

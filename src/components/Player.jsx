@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ScreenOrientation } from '@capacitor/screen-orientation'
+import { getResumePosition, saveWatchProgress, startWatch } from '../lib/watchHistory'
 
 const HLS_RE = /\.m3u8(\?|$)/i
 const VIDEO_RE = /\.(mp4|webm|ogg|ogv|mov|m4v)(\?|$)/i
@@ -65,17 +66,56 @@ export default function Player({ item, onClose }) {
   const audioTriedRef = useRef(false)
   const gateReadyRef = useRef(false)
   const defaultAppliedRef = useRef(false)
+  const resumeRef = useRef({ position: 0, sent: false, done: true })
+  const latestProgressRef = useRef({ position: 0, duration: 0 })
+  const progressSaveRef = useRef(0)
 
   const kind = item ? mediaKind(item.url) : null
   const isVideo = kind === 'hls' || kind === 'video'
 
+  // Vidrift applies `vidrift:resume` immediately when it has metadata, or keeps
+  // it as its pending start position if the stream is still loading.
+  const sendResume = useCallback((win) => {
+    const resume = resumeRef.current
+    if (!resume.position || resume.done || resume.attempts >= 3) return
+    if (resume.attempts > 0 && Date.now() - resume.lastSentAt < 2500) return
+    resume.attempts += 1
+    resume.sent = true
+    resume.lastSentAt = Date.now()
+    postVidrift(win, { type: 'vidrift:resume', currentTime: resume.position })
+  }, [])
+
+  const persistProgress = useCallback((position, duration, force = false) => {
+    if (!item?.watch) return
+    const positionValue = Number(position)
+    const durationValue = Number(duration)
+    const next = {
+      position: Number.isFinite(positionValue) ? Math.max(0, positionValue) : 0,
+      duration: Number.isFinite(durationValue) ? Math.max(0, durationValue) : 0,
+    }
+    latestProgressRef.current = next
+    if (!next.position && !next.duration) return
+    const now = Date.now()
+    if (!force && now - progressSaveRef.current < 5000) return
+    progressSaveRef.current = now
+    saveWatchProgress(item.watch, next.position, next.duration)
+  }, [item])
+
+  const flushProgress = useCallback(() => {
+    if (!item?.watch) return
+    const { position, duration } = latestProgressRef.current
+    if (!position && !duration) return
+    saveWatchProgress(item.watch, position, duration)
+  }, [item])
+
   const close = useCallback(() => {
+    flushProgress()
     if (hlsRef.current) {
       try { hlsRef.current.destroy() } catch { /* ignore */ }
       hlsRef.current = null
     }
     onClose?.()
-  }, [onClose])
+  }, [flushProgress, onClose])
 
   // Landscape + fullscreen only on native mobile. Electron/macOS stays in-window;
   // forcing fullscreen there is a common source of renderer crashes.
@@ -105,6 +145,9 @@ export default function Player({ item, onClose }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [close])
 
+  // Save the latest position if the player unmounts without using Close.
+  useEffect(() => () => flushProgress(), [flushProgress])
+
   useEffect(() => {
     setForceNative(false)
     setRetryKey(0)
@@ -114,6 +157,21 @@ export default function Player({ item, onClose }) {
     audioTriedRef.current = false
     gateReadyRef.current = false
     defaultAppliedRef.current = false
+    latestProgressRef.current = { position: 0, duration: 0 }
+    progressSaveRef.current = 0
+    if (item?.watch) {
+      const position = getResumePosition(item.watch)
+      resumeRef.current = {
+        position,
+        sent: false,
+        done: position === 0,
+        attempts: 0,
+        lastSentAt: 0,
+      }
+      startWatch(item.watch)
+    } else {
+      resumeRef.current = { position: 0, sent: false, done: true, attempts: 0, lastSentAt: 0 }
+    }
   }, [item])
 
   // Vidrift's URL `sub` value is only a default: a viewer's saved choice wins.
@@ -143,6 +201,25 @@ export default function Player({ item, onClose }) {
       postVidrift(win, { type: 'vidrift:set', audio: hindi.value })
     }
 
+    const handleEmbedProgress = (win, state) => {
+      if (!item?.watch) return
+      const current = Math.max(0, Number(state.currentTime) || 0)
+      const duration = Math.max(0, Number(state.duration) || 0)
+      const resume = resumeRef.current
+      if (resume.position > 0 && !resume.done) {
+        if ((duration && resume.position >= duration - 20) || current >= resume.position - 10) {
+          resume.done = true
+        } else if (resume.attempts >= 3 && current > 5) {
+          // The player did not take the resume point; track its real position.
+          resume.done = true
+        } else {
+          // Retry a couple of times if the first message raced frame setup.
+          sendResume(win)
+        }
+      }
+      if (!resume.position || resume.done) persistProgress(current, duration)
+    }
+
     const onMessage = (event) => {
       if (event.origin !== VIDRIFT_ORIGIN) return
       const data = event.data || {}
@@ -165,14 +242,17 @@ export default function Player({ item, onClose }) {
         }
         askForState(event.source)
       }
-      if (data.type === 'vidrift:state' && (gateReadyRef.current || !audioTriedRef.current)) {
-        audioTriedRef.current = true
-        applyHindiAudio(event.source, data)
+      if (data.type === 'vidrift:state') {
+        handleEmbedProgress(event.source, data)
+        if (gateReadyRef.current || !audioTriedRef.current) {
+          audioTriedRef.current = true
+          applyHindiAudio(event.source, data)
+        }
       }
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [item, kind])
+  }, [item, kind, persistProgress, sendResume])
 
   // HLS playback: hls.js where CORS allows it, native HLS as fallback.
   useEffect(() => {
@@ -321,6 +401,23 @@ export default function Player({ item, onClose }) {
               autoPlay
               playsInline
               referrerPolicy="no-referrer"
+              onLoadedMetadata={(event) => {
+                const video = event.currentTarget
+                const resume = resumeRef.current
+                if (resume.position > 0 && !resume.done) {
+                  const target = !video.duration || resume.position < video.duration - 20
+                    ? resume.position
+                    : 0
+                  if (target > 0) {
+                    try { video.currentTime = target } catch { /* metadata may not allow seeking yet */ }
+                  }
+                  resume.done = true
+                }
+                persistProgress(video.currentTime, video.duration, true)
+              }}
+              onTimeUpdate={(event) => persistProgress(event.currentTarget.currentTime, event.currentTarget.duration)}
+              onPause={(event) => persistProgress(event.currentTarget.currentTime, event.currentTarget.duration, true)}
+              onEnded={(event) => persistProgress(event.currentTarget.duration, event.currentTarget.duration, true)}
               onLoadedData={() => setStatus('ready')}
               onPlaying={() => setStatus('ready')}
               onError={() => setStatus('error')}
@@ -339,6 +436,7 @@ export default function Player({ item, onClose }) {
                 setStatus('ready')
                 if (isVidrift(item.url)) {
                   const win = event.currentTarget.contentWindow
+                  sendResume(win)
                   postVidrift(win, { type: 'vidrift:get-state' })
                   if (!subsForcedRef.current) {
                     subsForcedRef.current = true
