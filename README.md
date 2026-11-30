@@ -25,6 +25,8 @@ adb install -r ../AB-Entertainment-v1.0.apk
 
 Package id: `com.abentertainment.app`
 
+The release APK is universal (no ABI split) and supports Android 7.0+ (API 24). Playback stays in portrait and opens windowed, with an optional fullscreen button in the player header. The layout adapts down to 320 px-wide phone screens without overlapping cards, channel tiles, source options, or player controls.
+
 ## macOS app
 
 Ready-to-run files are in the workspace root:
@@ -38,7 +40,7 @@ Open the DMG and drag **AB Entertainment** to Applications. The build is ad-hoc/
 xattr -d com.apple.quarantine "/Applications/AB Entertainment.app"
 ```
 
-The macOS shell is Electron (`main.cjs`). It strips frame-busting headers so embedded players can load, disables WebView security only for this local media app so cross-origin feeds/streams work, and sends “Open link” requests to the default browser. The player stays in-window on macOS instead of forcing fullscreen/orientation lock, which avoids renderer crashes when opening Sports streams. Renderer errors and crashes are logged to `~/Library/Application Support/ab-entertainment/ab-entertainment.log` for diagnosis.
+The macOS shell is Electron (`main.cjs`). It strips frame-busting headers so embedded players can load, disables WebView security only for this local media app so cross-origin feeds/streams work, and sends “Open link” requests to the default browser. The player opens in-window instead of forcing fullscreen/orientation lock, which avoids renderer crashes when opening Sports streams; fullscreen is available from the player header. Renderer errors and crashes are logged to `~/Library/Application Support/ab-entertainment/ab-entertainment.log` for diagnosis.
 
 Build it with:
 

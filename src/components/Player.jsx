@@ -59,6 +59,8 @@ export default function Player({ item, onClose }) {
   const [engine, setEngine] = useState('')
   const [retryKey, setRetryKey] = useState(0)
   const [forceNative, setForceNative] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const overlayRef = useRef(null)
   const videoRef = useRef(null)
   const hlsRef = useRef(null)
   const subsForcedRef = useRef(false)
@@ -108,8 +110,26 @@ export default function Player({ item, onClose }) {
     saveWatchProgress(item.watch, position, duration)
   }, [item])
 
+  const toggleFullscreen = useCallback(async () => {
+    if (isFullscreen || document.fullscreenElement) {
+      setIsFullscreen(false)
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen()
+      } catch { /* ignore */ }
+      return
+    }
+    setIsFullscreen(true)
+    try {
+      await overlayRef.current?.requestFullscreen?.()
+    } catch { /* CSS fullscreen remains available */ }
+  }, [isFullscreen])
+
   const close = useCallback(() => {
     flushProgress()
+    setIsFullscreen(false)
+    try {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    } catch { /* ignore */ }
     if (hlsRef.current) {
       try { hlsRef.current.destroy() } catch { /* ignore */ }
       hlsRef.current = null
@@ -117,41 +137,70 @@ export default function Player({ item, onClose }) {
     onClose?.()
   }, [flushProgress, onClose])
 
-  // Landscape + fullscreen only on native mobile. Electron/macOS stays in-window;
-  // forcing fullscreen there is a common source of renderer crashes.
+  // Keep playback in portrait on mobile, even when an embed enters its own
+  // fullscreen mode and tries to rotate to landscape.
   const isDesktop = typeof window !== 'undefined' && window.location.protocol === 'file:'
 
   useEffect(() => {
     if (!item || isDesktop) return
-    ScreenOrientation.lock({ orientation: 'landscape' }).catch(() => {})
-    try {
-      const root = document.documentElement
-      if (root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen().catch(() => {})
-    } catch { /* fullscreen may be unavailable in the WebView */ }
-
+    let cancelled = false
+    let handle = null
+    const keepPortrait = () => {
+      if (!cancelled) ScreenOrientation.lock({ orientation: 'portrait' }).catch(() => {})
+    }
+    keepPortrait()
+    ScreenOrientation.addListener('screenOrientationChange', (result) => {
+      if (cancelled) return
+      if (!String(result?.type || '').startsWith('portrait')) keepPortrait()
+    }).then((listener) => {
+      if (cancelled) listener.remove()
+      else handle = listener
+    }).catch(() => {})
     return () => {
+      cancelled = true
+      if (handle) handle.remove()
       ScreenOrientation.unlock().catch(() => {})
-      try {
-        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {})
-      } catch { /* ignore */ }
     }
   }, [item, isDesktop])
 
   useEffect(() => {
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) setIsFullscreen(false)
+    }
+    document.addEventListener('fullscreenchange', onFullscreenChange)
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange)
+  }, [])
+
+  useEffect(() => {
     const onKey = (event) => {
-      if (event.key === 'Escape') close()
+      if (event.key !== 'Escape') return
+      if (isFullscreen || document.fullscreenElement) {
+        event.preventDefault()
+        toggleFullscreen()
+        return
+      }
+      close()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [close])
+  }, [close, isFullscreen, toggleFullscreen])
 
   // Save the latest position if the player unmounts without using Close.
-  useEffect(() => () => flushProgress(), [flushProgress])
+  useEffect(() => () => {
+    flushProgress()
+    try {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    } catch { /* ignore */ }
+  }, [flushProgress])
 
   useEffect(() => {
     setForceNative(false)
     setRetryKey(0)
     setStatus('loading')
+    setIsFullscreen(false)
+    try {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    } catch { /* ignore */ }
     subsForcedRef.current = false
     audioAttemptRef.current = { value: null, at: 0 }
     audioTriedRef.current = false
@@ -351,13 +400,14 @@ export default function Player({ item, onClose }) {
     }
   }, [item, isVideo, kind, retryKey, forceNative])
 
-  // Give embeds a grace period, then show a retry/open-external path.
+  // Give embeds a grace period, then show a retry/open-external path. The timer
+  // is cancelled as soon as the frame loads, so a playing video never flips to
+  // "Playback failed" after 18 seconds.
   useEffect(() => {
-    if (!item || kind !== 'embed') return
-    setStatus('loading')
+    if (!item || kind !== 'embed' || status === 'ready' || status === 'error') return
     const timer = setTimeout(() => setStatus('error'), 18000)
     return () => clearTimeout(timer)
-  }, [item, kind, retryKey])
+  }, [item, kind, retryKey, status])
 
   if (!item) return null
 
@@ -380,7 +430,8 @@ export default function Player({ item, onClose }) {
 
   return (
     <div
-      className="player-overlay"
+      ref={overlayRef}
+      className={`player-overlay${isFullscreen ? ' is-fullscreen' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label={item.title}
@@ -390,6 +441,14 @@ export default function Player({ item, onClose }) {
         <header className="player-header">
           <span className={`player-badge ${item.type || 'stream'}`}>{isVideo ? 'LIVE' : 'PLAY'}</span>
           <span className="player-title" title={item.title}>{item.title}</span>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={toggleFullscreen}
+            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          >
+            {isFullscreen ? '⤡' : '⤢'}
+          </button>
           <button type="button" className="icon-button" onClick={close} aria-label="Close player">✕</button>
         </header>
 
@@ -492,6 +551,16 @@ export default function Player({ item, onClose }) {
             <button type="button" className="button ghost small" onClick={close}>Close</button>
           </span>
         </footer>
+        {isFullscreen && (
+          <button
+            type="button"
+            className="player-fs-exit"
+            onClick={toggleFullscreen}
+            aria-label="Exit fullscreen"
+          >
+            ⤡
+          </button>
+        )}
       </div>
     </div>
   )
